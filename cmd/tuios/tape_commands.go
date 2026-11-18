@@ -87,6 +87,8 @@ func runTapeInteractive(tapeFile string) error {
 	runReturned, finish := armSignalQuit(p)
 
 	finalModel, err := p.Run()
+	// First, before the tty echoes them: see terminal.SettleInput.
+	terminal.SettleInput()
 	runReturned()
 
 	failure := ""

@@ -220,6 +220,7 @@ func Run(opts Options) error {
 	}()
 
 	_, err = prog.Run()
+	terminal.SettleInput()
 	for _, win := range m.tour.OS.Windows {
 		win.Close()
 	}

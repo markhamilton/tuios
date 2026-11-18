@@ -160,6 +160,8 @@ func runLocal() error {
 	// See withoutHardTabs: tmux drops the background under a tab.
 	restoreTabs := withoutHardTabs()
 	finalModel, err := p.Run()
+	// First, before the tty echoes them: see terminal.SettleInput.
+	terminal.SettleInput()
 	runReturned()
 	restoreTabs()
 
