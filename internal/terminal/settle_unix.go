@@ -42,7 +42,17 @@ func settleInput(in, out *os.File, budget time.Duration) bool {
 // It reads one byte at a time: a tty cannot take bytes back, so a larger read
 // would also drop what was typed after the answer. The drain is a few reports
 // long, so the extra reads cost nothing.
+//
+// The reads do not block. select(2) can say the tty has a byte that is gone
+// by the time of the read, because Bubble Tea's reader was still on its way
+// out and took it. A blocking read then waits for a key that never comes, and
+// tuios does not exit.
 func drainThroughDA1(fd int, budget time.Duration) bool {
+	if flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0); err == nil && flags&unix.O_NONBLOCK == 0 {
+		if unix.SetNonblock(fd, true) == nil {
+			defer func() { _ = unix.SetNonblock(fd, false) }()
+		}
+	}
 	deadline := time.Now().Add(budget)
 	var got []byte
 	buf := make([]byte, 1)
@@ -64,7 +74,7 @@ func drainThroughDA1(fd int, budget time.Duration) bool {
 			return false
 		}
 		k, err := unix.Read(fd, buf)
-		if err == unix.EINTR {
+		if err == unix.EINTR || err == unix.EAGAIN {
 			continue
 		}
 		if err != nil || k <= 0 {
