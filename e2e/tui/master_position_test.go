@@ -232,7 +232,7 @@ func TestMasterLayoutIsTheSessions(t *testing.T) {
 	// each client, by a swap with the master, shows that both hold the
 	// session's shape. Only one of them sent the change.
 	for i, term := range []*tuitest.Terminal{first, second} {
-		sendKeys(t, term, tuitest.Ctrl('b'), "L", tuitest.Enter)
+		sendKeys(t, term, tuitest.Ctrl('b'), "L", "M")
 		time.Sleep(time.Second)
 		rects = waitForShape(t, base, "ms", 5, fmt.Sprintf("after a swap on client %d", i+1), masterShape("center", 2))
 	}
@@ -257,16 +257,17 @@ func TestMasterLayoutIsTheSessions(t *testing.T) {
 }
 
 // TestMasterKeys drives the layout prefix keys: o moves the master to the
-// next side, Enter swaps the focused pane with the master, i adds a master.
+// next side, M swaps the focused pane with the master, i adds a master. The
+// fork moved the swap off Enter.
 func TestMasterKeys(t *testing.T) {
 	base := t.TempDir()
 	term := masterSession(t, base, "mk", "", 3)
 	rects := waitForShape(t, base, "mk", 3, "the default", masterShape("left", 1))
 	master := rects[0].ID
 
-	// The newest window has the focus. Enter makes it the master.
-	sendKeys(t, term, tuitest.Ctrl('b'), "L", tuitest.Enter)
-	rects = waitForShape(t, base, "mk", 3, "after Ctrl+B L Enter", func(rects []winRect) error {
+	// The newest window has the focus. M makes it the master.
+	sendKeys(t, term, tuitest.Ctrl('b'), "L", "M")
+	rects = waitForShape(t, base, "mk", 3, "after Ctrl+B L M", func(rects []winRect) error {
 		if rects[0].ID == master {
 			return fmt.Errorf("the master is still %s", master)
 		}
@@ -414,7 +415,7 @@ func TestFirstClientSettlesTheMasterLayout(t *testing.T) {
 	waitForShape(t, base, "mfc", 3, "with the right-hand client attached", masterShape("left", 1))
 
 	for i, term := range []*tuitest.Terminal{first, second} {
-		sendKeys(t, term, tuitest.Ctrl('b'), "L", tuitest.Enter)
+		sendKeys(t, term, tuitest.Ctrl('b'), "L", "M")
 		time.Sleep(time.Second)
 		waitForShape(t, base, "mfc", 3, fmt.Sprintf("after a swap on client %d", i+1), masterShape("left", 1))
 	}

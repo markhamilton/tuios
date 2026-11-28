@@ -27,12 +27,26 @@ import (
 
 // Helpers several tests share.
 
+// cliBaseEnv is the environment of a tuios command: the test's own, with the
+// shell and prompt startIn gives a client. A command can be the one that
+// starts the daemon, and the panes get the daemon's environment: without PS1
+// a pane's prompt is "#" when the suite runs as root, as it does in the
+// fork's build container, and the tests that wait for "$" never see it. A
+// test that set PS1 itself keeps its prompt.
+func cliBaseEnv() []string {
+	env := append(os.Environ(), "SHELL=/bin/sh", "ENV=")
+	if _, ok := os.LookupEnv("PS1"); !ok {
+		env = append(env, "PS1=$ ")
+	}
+	return env
+}
+
 // tuiosCLIEnv is tuiosCLI with extra environment.
 func tuiosCLIEnv(t *testing.T, base string, env []string, args ...string) (string, error) {
 	t.Helper()
 	pinPreV080Looks(t, base)
 	cmd := exec.Command(tuiosBin, args...)
-	cmd.Env = append(os.Environ(), "SHELL=/bin/sh")
+	cmd.Env = cliBaseEnv()
 	for _, key := range xdgKeys {
 		cmd.Env = append(cmd.Env, key+"="+xdgDir(base, key))
 	}
@@ -67,7 +81,7 @@ func cliWithin(t *testing.T, base string, env []string, args ...string) (string,
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, tuiosBin, args...)
-	cmd.Env = append(os.Environ(), "SHELL=/bin/sh")
+	cmd.Env = cliBaseEnv()
 	for _, key := range xdgKeys {
 		cmd.Env = append(cmd.Env, key+"="+xdgDir(base, key))
 	}
@@ -83,7 +97,7 @@ func tuiosCLIInDir(t *testing.T, base, dir string, env []string, args ...string)
 	pinPreV080Looks(t, base)
 	cmd := exec.Command(tuiosBin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "SHELL=/bin/sh")
+	cmd.Env = cliBaseEnv()
 	for _, key := range xdgKeys {
 		cmd.Env = append(cmd.Env, key+"="+xdgDir(base, key))
 	}

@@ -23,7 +23,8 @@ func TestNarrowClientKeepsTheDesktopLayout(t *testing.T) {
 	const name = "narrowdesk"
 	base := t.TempDir()
 	killDaemon(t, base)
-	writeConfig(t, base, "[startup]\nopen_default_window = true\n\n[keybindings]\npreset = \"tmux\"\n")
+	// narrow_width is written out because the suite pins it to 0; see keyPins.
+	writeConfig(t, base, "[startup]\nopen_default_window = true\n\n[appearance]\nnarrow_width = 100\n\n[keybindings]\npreset = \"tmux\"\n")
 	if out, err := tuiosCLI(t, base, "new", name, "--detach"); err != nil {
 		t.Fatalf("create %s: %v\n%s", name, err, out)
 	}

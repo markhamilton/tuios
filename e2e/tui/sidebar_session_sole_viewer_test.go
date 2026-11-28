@@ -23,7 +23,11 @@ func TestSidebarSessionSoleViewerKeepsSessionSize(t *testing.T) {
 	if beforeW <= 36 || beforeH <= 8 {
 		t.Fatalf("side must start larger than rail, got %dx%d", beforeW, beforeH)
 	}
-	writeConfig(t, base, `[appearance.sidebar]
+	// narrow_width = 0: the resize below takes the client to 85 columns,
+	// under the fork's narrow line, and the narrow view would hide the rail.
+	writeConfig(t, base, `[appearance]
+narrow_width = 0
+[appearance.sidebar]
 position = "right"
 enabled = true
 width = 36

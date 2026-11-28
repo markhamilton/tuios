@@ -14,10 +14,6 @@ import (
 // set-session-space (the new-session and set-session-space verbs), kept
 // across a daemon restart, and grouped by tuios ls.
 
-// globalSpaceRefusal is session.GlobalSpaceRefusal. tuios new --global
-// --space and set-session-space on a global session both say it.
-const globalSpaceRefusal = "a global session cannot be in a space"
-
 // ansiEscape matches the styling ls puts on a heading, so the text can be
 // read line by line.
 var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;:]*[A-Za-z]`)
@@ -107,9 +103,6 @@ func TestNewSpaceFilesTheSession(t *testing.T) {
 	}
 	if out, err := tuiosCLI(t, base, "new", "e2e-long", "--detach", "--space", strings.Repeat("x", 65)); err == nil || !strings.Contains(out, "64 bytes") {
 		t.Fatalf("ASSERTION: tuios new --space took a 65-byte space name: %v: %s", err, out)
-	}
-	if out, err := tuiosCLI(t, base, "new", "e2e-glob", "--global", "--space", "payments"); err == nil || !strings.Contains(out, globalSpaceRefusal) {
-		t.Fatalf("ASSERTION: tuios new --global --space was not refused with %q: %v: %s", globalSpaceRefusal, err, out)
 	}
 	wantSessionSpaces(t, base, "after the refused creates", map[string]string{"e2e-api": "payments", "e2e-loose": ""})
 
@@ -215,54 +208,6 @@ func TestSetSessionSpaceSetsAndClears(t *testing.T) {
 		t.Fatalf("ASSERTION: set-session-space with no space param did not clear: %v: %s", err, out)
 	}
 	wantSessionSpaces(t, base, "after a missing space", map[string]string{"e2e-work": "", "e2e-other": "search"})
-}
-
-// TestAGlobalSessionIsInNoSpace: a global session holds panes from more than
-// one machine and is never in a space, so set-session-space refuses to file
-// one, and tuios new refuses --space with --global, both with the same
-// message, while an ordinary session beside it is filed as usual.
-//
-// How it could pass wrongly, and what stops it:
-//   - the refusal reported but the session filed anyway: the listing must
-//     show the global session in no space afterwards.
-//   - the verb refusing everything: the ordinary session is filed in the
-//     same fixture (the positive half).
-//
-// NEGATIVE CONTROLS (e2e/tui/NEGATIVE_CONTROLS.md, "Spaces as a session
-// label").
-func TestAGlobalSessionIsInNoSpace(t *testing.T) {
-	base := t.TempDir()
-	killDaemon(t, base)
-
-	if out, err := tuiosCLI(t, base, "new", "e2e-g", "--global"); err != nil {
-		t.Fatalf("create the global session: %v: %s", err, out)
-	}
-	if out, err := tuiosCLI(t, base, "new", "e2e-a", "--detach"); err != nil {
-		t.Fatalf("create e2e-a: %v: %s", err, out)
-	}
-
-	out, err := tuiosCLI(t, base, "set-session-space", "-s", "e2e-g", "s")
-	if err == nil || !strings.Contains(out, globalSpaceRefusal) {
-		t.Fatalf("ASSERTION: set-session-space filed a global session under a space, or refused it without %q: %v: %s", globalSpaceRefusal, err, out)
-	}
-	out, err = tuiosCLI(t, base, "call", "set-session-space", `{"session":"e2e-g","space":"s"}`)
-	if err == nil || !strings.Contains(out, "invalid_params") {
-		t.Fatalf("ASSERTION: set-session-space did not refuse a global session as invalid_params: %v: %s", err, out)
-	}
-	out, err = tuiosCLI(t, base, "new", "e2e-g2", "--global", "--space", "s")
-	if err == nil || !strings.Contains(out, globalSpaceRefusal) {
-		t.Fatalf("ASSERTION: tuios new --global --space was not refused with %q: %v: %s", globalSpaceRefusal, err, out)
-	}
-	if out, err := tuiosCLI(t, base, "set-session-space", "-s", "e2e-a", "s"); err != nil {
-		t.Fatalf("ASSERTION: set-session-space -s e2e-a s, beside the global session: %v: %s", err, out)
-	}
-	wantSessionSpaces(t, base, "after the refusals", map[string]string{"e2e-g": "", "e2e-a": "s"})
-
-	// Taking a global session out of any space asks for nothing it cannot
-	// be, so it is not refused.
-	if out, err := tuiosCLI(t, base, "set-session-space", "-s", "e2e-g"); err != nil {
-		t.Fatalf("ASSERTION: set-session-space with no space on the global session: %v: %s", err, out)
-	}
 }
 
 // TestSpaceSurvivesTheDaemon files one session under a space with

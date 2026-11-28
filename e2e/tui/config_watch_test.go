@@ -28,6 +28,11 @@ func saveConfigLikeAnEditor(t *testing.T, base, body string) {
 	t.Helper()
 	path := configPathIn(base)
 	tmp := path + ".4913"
+	// The save replaces the whole file, the suite's key pins included, and
+	// the client would go to the fork's tmux preset and home mode under a
+	// test that presses the tuios keys. So the pins go back in. A key the
+	// body sets itself is kept, as with every pin.
+	body = withPins(body, false, keyPins)
 	if err := os.WriteFile(tmp, []byte(body), 0o600); err != nil {
 		t.Fatalf("write the new config: %v", err)
 	}

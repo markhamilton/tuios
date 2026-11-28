@@ -8,18 +8,24 @@
 # (GOWORK=off plus the replace blocks in every go.mod, and GONOSUMDB keeps the
 # sumdb from being asked about tuios.dev paths). tuios.dev resolves to nowhere
 # in the container, so a missing replace fails instead of fetching.
+# --init gives the container an init process as PID 1. Without it go test is
+# PID 1 and never reaps the orphans the tests leave, so a process a test
+# killed stays as a zombie and every "did it stop?" check reads it as alive.
+# TUIOS_E2E, when set, reaches the container: TUIOS_E2E=1 fork/build.sh
+# test-mod e2e/tui runs the e2e suite.
 set -e
 cd "$(dirname "$0")/.."
 mode="${1:-build}"
 [ $# -gt 0 ] && shift
 img=golang:1.26
 run() {
-	docker run --rm \
+	docker run --rm --init \
 		-v "$PWD":/src -w /src \
 		-v tuios-fork-gomod:/go/pkg/mod \
 		-v tuios-fork-gocache:/root/.cache/go-build \
 		-e GOWORK=off -e GOTOOLCHAIN=auto \
 		-e GONOSUMDB=tuios.dev -e GOPRIVATE=tuios.dev \
+		-e TUIOS_E2E \
 		--add-host tuios.dev:0.0.0.0 \
 		"$@"
 }

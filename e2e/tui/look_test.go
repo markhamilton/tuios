@@ -39,6 +39,8 @@ gap = 0
 [startup]
 tiled = true
 `
+	// The suite's pins go in now, so config.toml is mainBody to the byte.
+	mainBody = withPins(mainBody, false, keyPins)
 	writeConfig(t, base, mainBody)
 	mineBody := "# mine\n[appearance]\nborder_focused_color = \"#ff0000\"\n"
 	mine := writeConfigPart(t, base, filepath.Join("config.d", "zz-mine.toml"), mineBody)
@@ -279,7 +281,7 @@ func TestLookTakeOverKeepsLaterEdits(t *testing.T) {
 		if err := cli.WaitForText("Apply this look? [y/N]", uiTimeout); err != nil {
 			t.Fatalf("the question is not on screen: %v\n%s", err, cli.Snapshot())
 		}
-		edited := "# edited while tuios asked\n[appearance]\ntheme = \"dracula\"\ngap = 2\n"
+		edited := withPins("# edited while tuios asked\n[appearance]\ntheme = \"dracula\"\ngap = 2\n", false, keyPins)
 		saveConfigLikeAnEditor(t, c.base, edited)
 		if err := cli.Type("y\r"); err != nil {
 			t.Fatal(err)
@@ -308,7 +310,7 @@ func TestLookTakeOverKeepsLaterEdits(t *testing.T) {
 	// The person deleted look.toml by hand. The remove must still put the
 	// saved values back.
 	t.Run("look file deleted by hand", func(t *testing.T) {
-		mainBody := "# mine\n[appearance]\ntheme = \"dracula\" # keep\nborder_style = \"double\"\n"
+		mainBody := withPins("# mine\n[appearance]\ntheme = \"dracula\" # keep\nborder_style = \"double\"\n", false, keyPins)
 		c := newLookCase(t, mainBody, map[string]string{"amber": amber})
 		c.run("look", "apply", c.looks["amber"], "--yes", "--take-over")
 		if strings.Contains(c.main(), "theme =") {
@@ -388,6 +390,10 @@ func TestLookExportRoundTrip(t *testing.T) {
 	}
 	other := t.TempDir()
 	useShippedLooks(other)
+	// An empty file, so the suite's pins do not have tuios write its
+	// first-run config here: that file turns startup.tiled on, and the
+	// export would hold it.
+	writeConfig(t, other, "")
 	cli(other, "look", "apply", file, "--yes")
 	again := cli(other, "look", "export", "--name", "Neon 84", "--author", "e2e-user")
 	if again != exported {

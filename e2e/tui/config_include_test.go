@@ -210,18 +210,18 @@ func originLine(out, key, file string) bool {
 }
 
 // TestConfigCommandsWriteTheFileThatHoldsTheKey drives the commands that edit
-// the config from a shell: hosts add, hosts remove and keybinds unbind. Each
-// writes the included file that holds the key, keeps that file's comments
-// where the command edits lines, and never writes a read-only file. config
-// files lists every file and says what was skipped.
+// the config from a shell. The fork removed the hosts commands, so keybinds
+// unbind is the one left. It writes the included file that holds the key,
+// keeps that file's comments where it edits lines, and never writes a
+// read-only file: the change to a key a read-only file holds goes to
+// config.toml, and the command says so. config files lists every file and
+// says what was skipped.
 func TestConfigCommandsWriteTheFileThatHoldsTheKey(t *testing.T) {
 	base := t.TempDir()
-	env := []string{"TUIOS_SSH=/bin/false"}
-	writeConfig(t, base, `include = ["hosts.toml", "keys.toml", "locked.toml", "loop.toml", "absent.toml"]`+"\n")
-	hosts := writeConfigPart(t, base, "hosts.toml", "# hosts for this machine only\n[hosts.alpha]\naddr = \"me@alpha\"\n")
+	writeConfig(t, base, `include = ["keys.toml", "locked.toml", "loop.toml", "absent.toml"]`+"\n")
 	// keys.toml uses CR LF line endings, as a file saved on Windows does.
 	keys := writeConfigPart(t, base, "keys.toml", "# keys\r\n[keybindings.window_management]\r\nclose_window = [\"w\"]\r\n")
-	lockedBody := "[hosts.beta]\naddr = \"me@beta\"\n"
+	lockedBody := "# locked\n[keybindings.window_management]\nnew_window = [\"y\"]\n"
 	locked := writeConfigPart(t, base, "locked.toml", lockedBody)
 	if err := os.Chmod(locked, 0o444); err != nil {
 		t.Fatalf("make locked.toml read-only: %v", err)
@@ -230,7 +230,7 @@ func TestConfigCommandsWriteTheFileThatHoldsTheKey(t *testing.T) {
 
 	var transcript strings.Builder
 	run := func(args ...string) (string, error) {
-		out, err := tuiosCLIEnv(t, base, env, args...)
+		out, err := tuiosCLI(t, base, args...)
 		transcript.WriteString("$ tuios ")
 		transcript.WriteString(strings.Join(args, " "))
 		transcript.WriteString("\n")
@@ -243,48 +243,26 @@ func TestConfigCommandsWriteTheFileThatHoldsTheKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tuios config files: %v\n%s", err, out)
 	}
-	for _, want := range []string{"hosts.toml (include)", "locked.toml (include, read-only)", "includes it again", "absent.toml, which does not exist"} {
+	for _, want := range []string{"keys.toml (include)", "locked.toml (include, read-only)", "includes it again", "absent.toml, which does not exist"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("ASSERTION: config files does not say %q:\n%s", want, out)
 		}
 	}
 
-	// A host the included hosts.toml sets is changed there, in place.
-	if out, err := run("hosts", "add", "alpha", "me@alpha2"); err != nil {
-		t.Fatalf("tuios hosts add alpha: %v\n%s", err, out)
-	}
-	got := readFileString(t, hosts)
-	if !strings.Contains(got, `addr = "me@alpha2"`) || !strings.Contains(got, "# hosts for this machine only") {
-		t.Fatalf("ASSERTION: hosts add did not edit hosts.toml in place:\n%s", got)
-	}
-	if strings.Contains(readFileString(t, configPathIn(base)), "alpha") {
-		t.Fatalf("ASSERTION: hosts add wrote alpha into config.toml:\n%s", readFileString(t, configPathIn(base)))
-	}
-
-	// A host a read-only file sets: config.toml gets the change, and the
-	// command says so.
-	out, err = run("hosts", "add", "beta", "me@beta2")
+	// A keybinding a read-only file sets: config.toml gets the change, and
+	// the command says so.
+	out, err = run("keybinds", "unbind", "new_window")
 	if err != nil {
-		t.Fatalf("tuios hosts add beta: %v\n%s", err, out)
+		t.Fatalf("tuios keybinds unbind new_window: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "cannot write") {
-		t.Fatalf("ASSERTION: hosts add did not say locked.toml is read-only:\n%s", out)
+	if !strings.Contains(out, "cannot write") || !strings.Contains(out, "locked.toml") {
+		t.Fatalf("ASSERTION: keybinds unbind did not say locked.toml is read-only:\n%s", out)
 	}
-	if !strings.Contains(readFileString(t, configPathIn(base)), "me@beta2") {
-		t.Fatalf("ASSERTION: the change to beta is not in config.toml:\n%s", readFileString(t, configPathIn(base)))
+	if !strings.Contains(readFileString(t, configPathIn(base)), "new_window = []") {
+		t.Fatalf("ASSERTION: the change to new_window is not in config.toml:\n%s", readFileString(t, configPathIn(base)))
 	}
 	if got := readFileString(t, locked); got != lockedBody {
 		t.Fatalf("ASSERTION: tuios wrote the read-only locked.toml:\n%s", got)
-	}
-
-	// A remove cannot take beta out of locked.toml, so it changes nothing
-	// and names the file.
-	out, err = run("hosts", "remove", "beta")
-	if err == nil || !strings.Contains(out, "locked.toml") {
-		t.Fatalf("ASSERTION: hosts remove of a host in a read-only file did not refuse and name it: %v\n%s", err, out)
-	}
-	if !strings.Contains(readFileString(t, configPathIn(base)), "me@beta2") {
-		t.Fatalf("ASSERTION: the refused remove still changed config.toml:\n%s", readFileString(t, configPathIn(base)))
 	}
 
 	// A keybinding the included keys.toml sets is unbound there.
@@ -305,8 +283,7 @@ func TestConfigCommandsWriteTheFileThatHoldsTheKey(t *testing.T) {
 		t.Fatalf("tuios config origin: %v\n%s", err, out)
 	}
 	for _, want := range [][2]string{
-		{"hosts.alpha.addr", "hosts.toml"},
-		{"hosts.beta.addr", "config.toml"},
+		{"keybindings.window_management.new_window", "config.toml"},
 		{"keybindings.window_management.close_window", "keys.toml"},
 	} {
 		if !originLine(out, want[0], want[1]) {
@@ -316,8 +293,6 @@ func TestConfigCommandsWriteTheFileThatHoldsTheKey(t *testing.T) {
 
 	transcript.WriteString("--- config.toml\n")
 	transcript.WriteString(readFileString(t, configPathIn(base)))
-	transcript.WriteString("--- hosts.toml\n")
-	transcript.WriteString(readFileString(t, hosts))
 	transcript.WriteString("--- keys.toml\n")
 	transcript.WriteString(readFileString(t, keys))
 	transcript.WriteString("--- locked.toml\n")

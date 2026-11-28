@@ -58,9 +58,20 @@ var preV080Pins = []lookPin{
 // leaves the client in window mode and the next bare key is a window-manager
 // command, so every test keeps return_to_window_mode on. home_mode_test.go
 // turns it off and drives the fork's default.
+//
+// The fork's narrow view tiles the panes and hides the sidebar on a daemon
+// client with fewer than narrow_width columns, 100 as shipped. Much of the
+// suite attaches at 80 columns and looks for the rail or for floating panes,
+// so the narrow view is off. narrow_view_test.go turns it on.
+//
+// The fork turned shared borders on, so tiled panes have no box of their own.
+// The suite reads pane borders and sizes that count them, so every test keeps
+// each pane's own border. The shared-border tests set the option themselves.
 var keyPins = []lookPin{
 	{table: "keybindings", key: "preset", value: `"tuios"`},
 	{table: "appearance", key: "return_to_window_mode", value: `true`},
+	{table: "appearance", key: "narrow_width", value: `0`},
+	{table: "appearance", key: "shared_borders", value: `false`},
 }
 
 // shippedLooksBases holds the isolation roots whose tests asked for the
@@ -70,6 +81,15 @@ var shippedLooksBases sync.Map
 
 // useShippedLooks keeps the pins out of every tuios started against base.
 func useShippedLooks(base string) { shippedLooksBases.Store(base, true) }
+
+// ownConfigBases holds the isolation roots whose config the suite must not
+// write: the test checks what tuios does with a config.toml that is absent or
+// is a link into a read-only store, and a pin would create the file or put a
+// plain file where the link was. Such a test puts keyPins in its own files.
+var ownConfigBases sync.Map
+
+// useOwnConfig keeps every pin out of the config under base.
+func useOwnConfig(base string) { ownConfigBases.Store(base, true) }
 
 var (
 	tomlHeaderRe = regexp.MustCompile(`^\s*\[\s*([A-Za-z0-9_.\-]+)\s*\]\s*(#.*)?$`)
@@ -115,6 +135,9 @@ func writtenByTuios(data []byte) bool {
 // just hidden it.
 func pinPreV080LooksIn(t *testing.T, base, configHome string) {
 	t.Helper()
+	if _, ok := ownConfigBases.Load(base); ok {
+		return
+	}
 	pins := append(slices.Clip(preV080Pins), keyPins...)
 	if _, ok := shippedLooksBases.Load(base); ok {
 		pins = keyPins

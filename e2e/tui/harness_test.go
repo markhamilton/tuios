@@ -878,7 +878,7 @@ func tuiosCLI(t *testing.T, base string, args ...string) (string, error) {
 	pinPreV080Looks(t, base)
 	cmd := exec.Command(tuiosBin, args...)
 	cmd.Dir = workDirIn(t, base)
-	cmd.Env = append(os.Environ(), "SHELL=/bin/sh")
+	cmd.Env = cliBaseEnv()
 	for _, key := range xdgKeys {
 		cmd.Env = append(cmd.Env, key+"="+xdgDir(base, key))
 	}

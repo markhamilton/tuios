@@ -950,12 +950,16 @@ func TestGUIBridgeKeybinds(t *testing.T) {
 		t.Fatalf("read config: %v", err)
 	}
 	// The user's leader is ctrl+a, and a command key of their own under it.
-	// The first-run file has no keybinding tables, only comments about them.
-	if strings.Contains(string(data), "\n[keybindings") {
-		t.Fatalf("the first-run config already has a keybindings table; this edit assumes it has none")
+	// The first-run file has no keybinding tables, only comments about them,
+	// so the one keybindings table in the file is the one the suite's preset
+	// pin made (see keyPins). The leader goes under that header, because a
+	// second [keybindings] header is not valid TOML.
+	const header = "\n[keybindings]\n"
+	if strings.Count(string(data), "\n[keybindings") != 1 || !strings.Contains(string(data), header) {
+		t.Fatalf("the pinned first-run config does not have exactly one keybindings table, the pin's; this edit assumes it does:\n%s", data)
 	}
-	edited := string(data) + "\n[keybindings]\nleader_key = \"ctrl+a\"\n\n" +
-		"[[keybindings.command]]\nkey = \"prefix+y\"\ncommand = \"echo hi\"\ndescription = \"Say hi\"\n"
+	edited := strings.Replace(string(data), header, header+"leader_key = \"ctrl+a\"\n", 1) +
+		"\n[[keybindings.command]]\nkey = \"prefix+y\"\ncommand = \"echo hi\"\ndescription = \"Say hi\"\n"
 	writeConfigAtomically(t, cfg, []byte(edited))
 
 	b := startBridge(t, base, "gb", 120, 40)
@@ -1679,10 +1683,14 @@ func TestGUIBridgeZoomKeepsHiddenPanes(t *testing.T) {
 	// out the same rectangles, and a resize of a hidden pane can only be the
 	// bridge's zoom. With shared borders off, a terminal client retiles at its
 	// own rectangles on the zoom, and the bridge then says its sizes again.
-	if strings.Contains(string(data), "\nshared_borders") {
-		t.Fatalf("the pinned config already sets shared_borders; this edit assumes it does not")
+	// The suite pins shared borders off (see keyPins), so the pin is what
+	// this edit turns on.
+	if strings.Count(string(data), "\nshared_borders = false") != 1 {
+		t.Fatalf("the pinned config does not set shared_borders = false once; this edit assumes it does")
 	}
-	writeConfigAtomically(t, cfg, []byte(strings.Replace(string(data), "zoom_size = 100", "zoom_size = 95\nshared_borders = true", 1)))
+	edited := strings.Replace(string(data), "zoom_size = 100", "zoom_size = 95", 1)
+	edited = strings.Replace(edited, "\nshared_borders = false", "\nshared_borders = true", 1)
+	writeConfigAtomically(t, cfg, []byte(edited))
 	// The terminal client reads its own, with a zoom of the whole screen, so
 	// any resize of a hidden pane comes from the bridge.
 	termHome := filepath.Join(base, "term-config")

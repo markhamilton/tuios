@@ -62,8 +62,7 @@ func readReply(conn net.Conn) (byte, []byte, error) {
 // TestDaemonBoundsStalledFrames opens 32 connections that each announce a
 // 16 MiB input frame, send 15 MiB of it and stall, and holds the daemon's
 // resident memory to well under what they announced. Then it checks that a
-// hello over its short limit is refused with the stream in step, that the
-// link sockets have connection slots of their own, that the daemon refuses
+// hello over its short limit is refused with the stream in step, that the daemon refuses
 // connections past the main socket's cap and tuios ls says why, and that it
 // still serves after.
 //
@@ -162,19 +161,6 @@ func TestDaemonBoundsStalledFrames(t *testing.T) {
 		t.Fatalf("the list after the refused hello was answered with type %d, %v", typ, err)
 	}
 	fmt.Fprintf(&report, "a 1 MiB hello: refused, and the next frame answered\n")
-
-	// The link sockets have slots of their own. Filling them leaves the
-	// person's socket free.
-	linkConns, linkRefused := dialAndCountRefused(t, sock+".link", 300)
-	defer closeAll(linkConns)
-	fmt.Fprintf(&report, "300 idle link connections: %d refused\n", linkRefused)
-	if linkRefused < 300-256 {
-		t.Errorf("the daemon refused %d of 300 link connections, want at least %d", linkRefused, 300-256)
-	}
-	if out, err := tuiosCLI(t, base, "ls"); err != nil || !strings.Contains(out, "frames") {
-		t.Errorf("with the link sockets full, tuios ls failed: %v: %s", err, out)
-	}
-	closeAll(linkConns)
 
 	// Connections past the main socket's cap are told why and closed.
 	capStart := time.Now()

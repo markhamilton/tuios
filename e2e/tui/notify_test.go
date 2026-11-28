@@ -127,7 +127,6 @@ func writeNotifyConfig(t *testing.T, base string, f *fakePush, quiet, cooldown i
 		t.Fatalf("write token file: %v", err)
 	}
 	body := `[notify]
-web_url = "https://term.example.test/"
 quiet_active_seconds = ` + itoa(quiet) + `
 cooldown_seconds = ` + itoa(cooldown) + `
 
@@ -151,8 +150,8 @@ token = "` + pushHookToken + `"
 
 // TestNotifyPushesAnApprovalNobodyIsLookingAt raises an approval in a session
 // with no client attached. Each provider gets exactly one notification, with
-// the title, the Inbox line, the link to the item on tuios-web and its own
-// credential. The same state reported again, and the item's line changing,
+// the title, the Inbox line and its own credential, and no link: the fork
+// has no tuios-web to link to. The same state reported again, and the item's line changing,
 // send nothing more. Neither the daemon log nor tuios notify test shows a
 // secret, and notify test reaches every provider.
 //
@@ -194,11 +193,10 @@ func TestNotifyPushesAnApprovalNobodyIsLookingAt(t *testing.T) {
 	if ntfy.Header["Priority"] != "4" {
 		t.Errorf("ntfy priority %q, want 4 for an item that waits on you", ntfy.Header["Priority"])
 	}
-	click, err := url.Parse(ntfy.Header["Click"])
-	if err != nil || click.Host != "term.example.test" || click.Path != "/inbox" || click.Query().Get("item") == "" {
-		t.Fatalf("ntfy Click %q, want the tuios-web Inbox link for the item", ntfy.Header["Click"])
+	// The fork has no tuios-web, so no notification carries a link.
+	if ntfy.Header["Click"] != "" {
+		t.Errorf("ntfy Click %q, want no link", ntfy.Header["Click"])
 	}
-	item := click.Query().Get("item")
 
 	form, err := url.ParseQuery(fake.of("pushover")[0].Body)
 	if err != nil {
@@ -208,7 +206,7 @@ func TestNotifyPushesAnApprovalNobodyIsLookingAt(t *testing.T) {
 		t.Errorf("pushover did not get the token from token_env and the inline user key")
 	}
 	if !strings.HasPrefix(form.Get("title"), "Approval needed") || !strings.Contains(form.Get("message"), "approve Bash: make test") ||
-		form.Get("url") != click.String() || form.Get("priority") != "1" {
+		form.Get("url") != "" || form.Get("priority") != "1" {
 		t.Errorf("pushover form %v is not the approval", form)
 	}
 
@@ -227,8 +225,9 @@ func TestNotifyPushesAnApprovalNobodyIsLookingAt(t *testing.T) {
 	if err := json.Unmarshal([]byte(hook.Body), &payload); err != nil {
 		t.Fatalf("webhook body: %v\n%s", err, hook.Body)
 	}
-	if payload.Event != "tuios.inbox" || payload.Kind != "approval" || payload.ItemID != item ||
-		payload.Session != "e2e-agent" || !payload.Urgent || payload.Test || payload.Link != click.String() {
+	item := payload.ItemID
+	if payload.Event != "tuios.inbox" || payload.Kind != "approval" || item == "" ||
+		payload.Session != "e2e-agent" || !payload.Urgent || payload.Test || payload.Link != "" {
 		t.Errorf("webhook payload %+v is not the approval", payload)
 	}
 	if hook.Header["Authorization"] != "Bearer "+pushHookToken {

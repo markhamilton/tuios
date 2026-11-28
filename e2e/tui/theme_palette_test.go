@@ -348,7 +348,10 @@ func TestThemeChromeRolesPaint(t *testing.T) {
 	}
 	saveArtifact(t, term, artifactDir(t), "roles")
 
-	writeConfig(t, base, "[appearance]\ntheme = \"roles\"\ndock_background = \"off\"\n")
+	// The suite's pins go in with the write. Without them the client takes
+	// the fork's defaults, where terminal mode is the home mode and the "i"
+	// below goes to the shell.
+	writeConfig(t, base, withPins("[appearance]\ntheme = \"roles\"\ndock_background = \"off\"\n", false, keyPins))
 	if err := term.WaitFor(func(s tuitest.Screen) bool {
 		r := dockStatusRow(s)
 		return r >= 0 && !dockRowGround(s)

@@ -297,13 +297,17 @@ func TestAttachFromPaneToOtherSessionWorks(t *testing.T) {
 // TestForcedNestedAttachSettles is tuios attach --force from the session's own
 // pane: the person asked for it, so it attaches, and the floor keeps the
 // session at 20x6 or more. The size is read until it stops changing.
+//
+// The attach carries -k. In the fork an attach detaches the session's other
+// clients, and the outer client is one of them: without -k the forced attach
+// ends the outer client, and the nested client with it.
 func TestForcedNestedAttachSettles(t *testing.T) {
 	outer, base := nestedSetup(t)
 	if w, h := waitSessionSize(t, base); w < 100 || h < 30 {
 		t.Fatalf("the session never reached the client's size: %dx%d", w, h)
 	}
 	const marker = "--no-animations"
-	if err := outer.SendKeys(tuiosBin+" attach --force "+nestSession+" "+marker, tuitest.Enter); err != nil {
+	if err := outer.SendKeys(tuiosBin+" attach --force -k "+nestSession+" "+marker, tuitest.Enter); err != nil {
 		t.Fatalf("type the forced attach: %v", err)
 	}
 	deadline := time.Now().Add(bootTimeout)

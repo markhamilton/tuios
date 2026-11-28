@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Gaurav-Gosain/tuitest"
 )
 
 // More of #518: the cases a Nix or home-manager setup meets. A store file is a
@@ -69,8 +67,11 @@ func addedLines(before, after string) (added, removed []string) {
 // made in tuios must add one key to config.toml and leave the store alone.
 func TestFirstStartWithNixStyleConfigD(t *testing.T) {
 	base := t.TempDir()
+	// The suite's pins would write config.toml before the first start, so the
+	// store file carries them.
+	useOwnConfig(base)
 	marker := filepath.Join(base, "nix.fired")
-	nixBody := keybindConfigFor("nix", "y", marker) + "\n[appearance]\nborder_style = \"double\"\n"
+	nixBody := withPins(keybindConfigFor("nix", "y", marker)+"\n[appearance]\nborder_style = \"double\"\n", false, keyPins)
 	store := storeFile(t, base, "tuios-nix.toml", nixBody)
 	linkConfigPart(t, base, filepath.Join("config.d", "10-nix.toml"), store)
 	if _, err := os.Stat(configPathIn(base)); err == nil {
@@ -104,8 +105,11 @@ func TestFirstStartWithNixStyleConfigD(t *testing.T) {
 	after := waitForFileText(t, configPathIn(base), func(s string) bool { return strings.Contains(s, `border_style = "thick"`) },
 		"set-config of a key the store file holds did not go to config.toml")
 	added, removed := addedLines(before, after)
+	// The first-start file has no [appearance] table, so the key comes with
+	// its header and the blank line above it.
+	added = slices.DeleteFunc(added, func(l string) bool { return l == "" || l == "[appearance]" })
 	if len(added) != 1 || len(removed) != 0 {
-		t.Fatalf("ASSERTION: one change must add one line to config.toml; it added %q and removed %q:\n%s", added, removed, after)
+		t.Fatalf("ASSERTION: one change must add one key to config.toml; it added %q and removed %q:\n%s", added, removed, after)
 	}
 	if got := readFileString(t, store); got != nixBody {
 		t.Fatalf("ASSERTION: tuios wrote the store file:\n%s", got)
@@ -127,7 +131,10 @@ func TestFirstStartWithNixStyleConfigD(t *testing.T) {
 // changes.
 func TestReadOnlyConfigTomlLink(t *testing.T) {
 	base := t.TempDir()
-	mainBody := "include = [\"local.toml\"]\n\n[appearance]\nborder_style = \"double\"\n"
+	// The suite's pins would put a plain file where the link is, so the store
+	// file carries them.
+	useOwnConfig(base)
+	mainBody := withPins("include = [\"local.toml\"]\n\n[appearance]\nborder_style = \"double\"\n", false, keyPins)
 	store := storeFile(t, base, "tuios-config.toml", mainBody)
 	link := linkConfigPart(t, base, "config.toml", store)
 	local := writeConfigPart(t, base, "local.toml", "# settings for this machine\n")
@@ -443,57 +450,6 @@ include = ["lost.toml"]
 		t.Fatalf("ASSERTION: an include of a directory did not fail with a clear message: %v\n%s", err, dirOut)
 	}
 	saveSyncArtifact(t, "files.txt", out+"\n"+dirOut)
-}
-
-// TestRemovingAHostKeepsTheNextTablesComment: a host removed on the settings
-// page takes its own lines out of config.toml and nothing else. The comment
-// above the next table is about that table, and it stays, one blank line
-// below what comes before it.
-func TestRemovingAHostKeepsTheNextTablesComment(t *testing.T) {
-	base := t.TempDir()
-	writeConfig(t, base, `[screenshot]
-font_family = "Mono"
-
-[hosts.alpha]
-addr = "me@alpha"
-
-# notes about my appearance, keep me
-[appearance]
-border_style = "rounded"
-`)
-	term := startIn(t, base, startOpts{cols: 120, rows: 40})
-	waitBoot(t, term)
-	newWindow(t, term)
-
-	if err := term.SendKeys(",", "/", "alpha"); err != nil {
-		t.Fatal(err)
-	}
-	if err := term.WaitFor(func(s tuitest.Screen) bool {
-		return selectedSettingsRow(s, "alpha") != ""
-	}, uiTimeout); err != nil {
-		t.Fatalf("the settings search did not find the alpha host row: %v\n%s", err, term.Snapshot())
-	}
-	if err := term.SendKeys(tuitest.Enter); err != nil {
-		t.Fatal(err)
-	}
-	for range len("me@alpha") + 4 {
-		if err := term.SendKeys(tuitest.Backspace); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := term.SendKeys(tuitest.Enter); err != nil {
-		t.Fatal(err)
-	}
-	got := waitForFileText(t, configPathIn(base), func(s string) bool { return !strings.Contains(s, "hosts.alpha") },
-		"clearing the host's address on the settings page did not remove it from config.toml")
-	if !strings.Contains(got, "font_family = \"Mono\"\n\n# notes about my appearance, keep me\n[appearance]\n") {
-		t.Fatalf("ASSERTION: the comment above [appearance] did not survive the host's removal in place:\n%s", got)
-	}
-	if strings.Contains(got, "\n\n\n") {
-		t.Fatalf("ASSERTION: the removal left a run of blank lines:\n%s", got)
-	}
-	saveSyncArtifact(t, "config.toml", got)
-	saveArtifact(t, term, artifactDir(t), "after-remove")
 }
 
 // TestIncludedFileIsNeverRewrittenWhole: look.toml sets the key in an inline

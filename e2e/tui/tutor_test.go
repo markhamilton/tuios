@@ -55,6 +55,9 @@ func TestTutorBasics(t *testing.T) {
 	base := t.TempDir()
 	frames := artifactDir(t)
 	useShippedLooks(base)
+	// The tutor reads no config of the person's, and the test lists every
+	// file its runs leave, so the suite's pins stay out.
+	useOwnConfig(base)
 	omarchySwitch(t, base, "catppuccin-latte")
 
 	// Every folder the harness makes, made now, so the tree below is the

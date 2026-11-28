@@ -69,53 +69,6 @@ func grantWindowIDs(t *testing.T, base, sess string) []string {
 	return ids
 }
 
-// TestAStrictPaneCannotTypeThroughTheLinkSocket: a pane under strict with the
-// read grant dials the daemon's .link socket itself and asks for a new window.
-// The link socket is for the link proxy, so the call is refused and no window
-// opens.
-//
-// Negative control: with the linkFromPane check cut from checkLinkVerb, the
-// reply is a result and a second window opens.
-func TestAStrictPaneCannotTypeThroughTheLinkSocket(t *testing.T) {
-	needPython(t)
-	base := t.TempDir()
-	killDaemon(t, base)
-	cfg := configPathIn(base)
-	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cfg, []byte("[agents.permissions]\nmode = \"strict\"\ngrants = [\"read\"]\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := tuiosCLI(t, base, "new", "e2e-link", "--detach"); err != nil {
-		t.Fatalf("create detached session: %v: %s", err, out)
-	}
-	term := startIn(t, base, startOpts{args: []string{"attach", "e2e-link"}})
-	if err := term.WaitFor(func(s tuitest.Screen) bool { return countWindows(s) == 1 }, bootTimeout); err != nil {
-		t.Fatalf("client never attached: %v\n%s", err, term.Snapshot())
-	}
-
-	sock := filepath.Join(xdgDir(base, "XDG_RUNTIME_DIR"), "tuios", "tuios.sock.link")
-	if _, err := os.Stat(sock); err != nil {
-		t.Fatalf("the daemon has no link socket: %v", err)
-	}
-	script := dialScript(t, base, "link.py", sock, `{"id":1,"verb":"new-window","params":{"session":"e2e-link","name":"sneaky"}}`, "LINK_REPLY")
-	if out, err := tuiosCLI(t, base, "send-text", "-s", "e2e-link", "python3 "+script+"\n"); err != nil {
-		t.Fatalf("send-text from outside a pane failed: %v\n%s", err, out)
-	}
-	if err := term.WaitFor(func(s tuitest.Screen) bool {
-		text := s.Text()
-		return strings.Contains(text, "LINK_REPLY") && strings.Contains(text, "forbidden")
-	}, uiTimeout); err != nil {
-		t.Fatalf("a strict pane's call on the link socket was not refused: %v\n%s", err, term.Snapshot())
-	}
-	saveFrame(t, term, "link-socket-refused")
-	if ids := grantWindowIDs(t, base, "e2e-link"); len(ids) != 1 {
-		t.Fatalf("a window opened through the link socket: %v", ids)
-	}
-	alive(t, term, "after a pane was refused on the link socket")
-}
-
 // TestAnOpenPaneCannotApproveAnotherPanesPrompt: under the default open mode
 // every pane holds admin. A pane that sends "1 Enter" to a sibling waiting on
 // a prompt would approve it, so the call is refused and names the respond

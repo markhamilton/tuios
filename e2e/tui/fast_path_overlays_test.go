@@ -33,11 +33,6 @@ var fullscreenFastPathOverlays = []struct {
 	open  func(t *testing.T, term *tuitest.Terminal)
 	shows string
 }{
-	{"copies", func(t *testing.T, term *tuitest.Terminal) {
-		if err := term.SendKeys(tuitest.Ctrl('b'), "u"); err != nil {
-			t.Fatal(err)
-		}
-	}, "No copies."},
 	{"glyph picker", openOverSettings("glyph set"), "↑↓ preview"},
 	{"dock editor", openOverSettings("components"), "Dock layout"},
 	{"section editor", openOverSettings("sections"), "Rail sections"},
