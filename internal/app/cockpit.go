@@ -184,6 +184,9 @@ type cockpitState struct {
 	primeID              string
 	primeTimer           *time.Timer
 	liveShown, liveOwned bool
+	// liveWant says a frame drew the box for a pane that is not the live
+	// pane yet, so the follow runs after the frame.
+	liveWant bool
 	// img is the image view, nil when it is not up.
 	img *ckImageView
 	// tab is the focus tab by name, so it stays put when the tabs change

@@ -238,6 +238,11 @@ func (m *OS) drawLiveBox(c *ckCanvas, l ckLook, e sidebarAgentEntry, x, y, w, h 
 			msg = "The pane is closed."
 		default:
 			msg = "Reading the pane..."
+			// The agent's pane changed with no input, as after a daemon
+			// restart: the follow runs after the frame, never in it.
+			if w := m.cockpitLiveWindow(e); w != nil && w.ID != m.Inbox.ck.liveID {
+				m.Inbox.ck.liveWant = true
+			}
 		}
 		for i, s := range wrapPlain(msg, w-6) {
 			c.text(x+3, y+2+i, x+w-2, ckSeg{t: s, fg: pal.FgMute})
@@ -372,8 +377,9 @@ func (m *OS) drawSide(c *ckCanvas, l ckLook, e sidebarAgentEntry, x, y0, w, y1 i
 
 // CockpitSideFetch follows the live pane and reads the selected card. The
 // input path calls it after every input while the agents view is up, and
-// Update after a message that left a frame wanting the card.
+// Update after a message that left a frame wanting the card or the follow.
 func (m *OS) CockpitSideFetch() tea.Cmd {
+	m.Inbox.ck.liveWant = false
 	if !m.ShowInbox {
 		return nil
 	}
@@ -381,9 +387,10 @@ func (m *OS) CockpitSideFetch() tea.Cmd {
 }
 
 // CockpitSideWanted is CockpitSideFetch when a frame found the card on
-// screen stale, nil otherwise. Update asks it after every message.
+// screen stale or the live box without its pane, nil otherwise. Update asks
+// it after every message.
 func (m *OS) CockpitSideWanted() tea.Cmd {
-	if !m.Inbox.ck.cardWant {
+	if !m.Inbox.ck.cardWant && !m.Inbox.ck.liveWant {
 		return nil
 	}
 	return m.CockpitSideFetch()
