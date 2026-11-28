@@ -22,7 +22,9 @@ func TestSpacedAndNonASCIINamesSurviveTheVerbAndTheStateFile(t *testing.T) {
 	if res["display_name"] != label {
 		t.Fatalf("set-session-name returned %v, want %q", res["display_name"], label)
 	}
-	res = result(t, c.call(t, `{"id":2,"verb":"set-workspace-name","params":{"session":"work","workspace":2,"name":"`+wsName+`"}}`))
+	// The workspace that holds the session's window: a load drops the name
+	// of a workspace with no pane.
+	res = result(t, c.call(t, `{"id":2,"verb":"set-workspace-name","params":{"session":"work","workspace":1,"name":"`+wsName+`"}}`))
 	if res == nil {
 		t.Fatal("set-workspace-name returned no result")
 	}
@@ -36,8 +38,8 @@ func TestSpacedAndNonASCIINamesSurviveTheVerbAndTheStateFile(t *testing.T) {
 	}
 
 	state := sess.GetState()
-	if state.WorkspaceNames[2] != wsName {
-		t.Fatalf("workspace name in state = %q, want %q", state.WorkspaceNames[2], wsName)
+	if state.WorkspaceNames[1] != wsName {
+		t.Fatalf("workspace name in state = %q, want %q", state.WorkspaceNames[1], wsName)
 	}
 
 	state.Name = "work"
@@ -55,8 +57,8 @@ func TestSpacedAndNonASCIINamesSurviveTheVerbAndTheStateFile(t *testing.T) {
 	if loaded.DisplayName != label {
 		t.Errorf("display name came back %q, want %q", loaded.DisplayName, label)
 	}
-	if loaded.WorkspaceNames[2] != wsName {
-		t.Errorf("workspace name came back %q, want %q", loaded.WorkspaceNames[2], wsName)
+	if loaded.WorkspaceNames[1] != wsName {
+		t.Errorf("workspace name came back %q, want %q", loaded.WorkspaceNames[1], wsName)
 	}
 	if len(loaded.Windows) == 0 || loaded.Windows[0].CustomName != "über tests" {
 		t.Errorf("window name came back %+v, want über tests", loaded.Windows)
