@@ -415,7 +415,7 @@ type AppearanceConfig struct {
 	ShowRAM                  bool                    `toml:"show_ram"`                     // Show RAM usage in dock (default: false)
 	Theme                    string                  `toml:"theme"`                        // Color theme name (e.g., dracula, nord, my-custom-theme)
 	ThemeLight               string                  `toml:"theme_light"`                  // Theme while the terminal is light; theme is then the dark one (default: empty, theme for both)
-	SharedBorders            *bool                   `toml:"shared_borders"`               // Share borders between adjacent tiled windows (default: false)
+	SharedBorders            *bool                   `toml:"shared_borders"`               // Share borders between adjacent tiled windows (default: true)
 	// Customization
 	BorderFocusedColor string `toml:"border_focused_color"` // Hex color for focused pane border (e.g., "#89b4fa")
 	// BorderFocusedColorWindow and BorderFocusedColorTerminal are the focused

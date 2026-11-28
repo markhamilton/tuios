@@ -210,6 +210,8 @@ func (wideEdgeScreen) CellAt(x, y int) *uv.Cell {
 func pipOS(t *testing.T) *OS {
 	t.Helper()
 	m := gapTestOS(t, 2)
+	// Each pane keeps its own border, which these tests read.
+	m.SharedBorders = false
 	m.Width, m.Height = 120, 40
 	m.UserConfig = config.DefaultConfig()
 	m.Windows[0].CustomName, m.Windows[1].CustomName = "alpha", "bravo"

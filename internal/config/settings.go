@@ -142,7 +142,8 @@ type Settings struct {
 	// SharedBorders controls whether adjacent tiled windows share a single border
 	// instead of having two separate borders side by side.
 	// Set via --shared-borders flag or appearance.shared_borders config
-	// Default: false (disabled, opt-in)
+	// Default: true. The fork made it the default: tiled panes have no box of
+	// their own, only the divider between them.
 	SharedBorders bool
 
 	// BorderStyle controls which border style to use for windows
@@ -992,7 +993,7 @@ func DefaultSettings() Settings {
 		WhichKeyEnabled:             true,
 		WhichKeyPosition:            "bottom-right",
 		WrapLists:                   true,
-		SharedBorders:               false,
+		SharedBorders:               true,
 		BorderStyle:                 "rounded",
 		TilingScheme:                TilingSchemeSpiral,
 		ZenMode:                     ZenModeDisabled,

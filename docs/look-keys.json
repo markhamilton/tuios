@@ -485,7 +485,7 @@
       "path": "appearance.shared_borders",
       "type": "bool",
       "description": "Draw one border between neighbouring tiled panes, in every layout",
-      "default": "false"
+      "default": "true"
     },
     {
       "path": "appearance.show_clock",

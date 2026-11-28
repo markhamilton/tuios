@@ -149,6 +149,10 @@ func TestClickToTypeLeavesTheTitleBarAlone(t *testing.T) {
 	for _, mode := range config.ClickToTypeModes {
 		t.Run(mode, func(t *testing.T) {
 			withClickToType(t, mode)
+			// A pane has a title bar only with a border of its own.
+			prev := config.Global.SharedBorders
+			config.Global.SharedBorders = false
+			t.Cleanup(func() { config.Global.SharedBorders = prev })
 			o, wa, wb := twoPaneBSP(t)
 			_, right := leftPaneOf(wa, wb)
 			rightIdx := indexOf(o, right)

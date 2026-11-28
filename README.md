@@ -25,6 +25,7 @@ How this fork is different:
 - **One client.** When you attach to a session, tuios detaches the other clients, as `tmux attach -d` does.
 - **No data in your repositories.** The fork does not write agent checkpoints into `.git`.
 - **Small screens.** On a phone, a session shows tiled panes and no sidebar. The layout on your desktop does not change.
+- **No pane borders in tiling.** A tiled pane has no border of its own. One line divides two panes.
 - **Fewer surprises.** A window snaps to an edge only when you release it at that edge. A new workspace does not get the name of an old workspace. You can have more than 9 workspaces.
 
 Some of these changes are not complete yet.
@@ -220,7 +221,7 @@ The guide is [docs/AGENT_STATE.md](docs/AGENT_STATE.md).
 - **Scrolling Layout**: niri-style columns on an infinite horizontal strip ([docs](docs/LAYOUT_MODES.md))
 - **Master-Stack Layout**: One master pane with the rest stacked beside it
 - **Smart Auto-Split**: Aspect-ratio-aware splitting (opt-in)
-- **Shared Borders**: tmux-style separator lines between panes (`--shared-borders`)
+- **Shared Borders**: tmux-style separator lines between tiled panes. This is the default. Set `appearance.shared_borders = false` to give each tiled pane its own border
 - **Preselection**: Control where the next pane spawns
 - **Equalize Splits**: Reset all splits to balanced ratios
 

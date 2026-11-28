@@ -413,7 +413,7 @@ var optionSpecs = []Option{
 	{
 		Path: "appearance.shared_borders", Type: OptionBool, Section: "appearance",
 		Description: "Draw one border between neighbouring tiled panes, in every layout",
-		Default:     "false",
+		Default:     "true",
 	},
 	{
 		Path: "appearance.border_focused_color", Type: OptionString, Section: "appearance",

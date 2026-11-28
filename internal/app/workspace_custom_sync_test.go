@@ -16,8 +16,9 @@ import (
 func customClient(t *testing.T, name string) *OS {
 	t.Helper()
 	m := &OS{
-		Settings:             config.Global,
-		SharedBorders:        config.Global.SharedBorders,
+		Settings: config.Global,
+		// Each pane keeps its own border: the sizes below count it.
+		SharedBorders:        false,
 		PaneGap:              config.Global.PaneGap,
 		AutoTiling:           true,
 		UseBSPLayout:         false,

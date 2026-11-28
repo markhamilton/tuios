@@ -48,6 +48,7 @@ These settings shape the tiling. All of them are in the settings page
 | `appearance.master_grid` | With one master on the left, show four or more panes as a grid. The default is `true`. Set `false` to keep the master and the stack at every pane count. |
 | `appearance.scroll_column_width` | A column's width in the scrolling layout, as a percent of the screen (20-90). |
 | `appearance.gap` | Cells of empty ground between neighbouring panes, in every mode. |
+| `appearance.shared_borders` | With `true`, tiled panes have no border of their own. One divider stands between two panes. The default is `true`. Set `false` to give each tiled pane its own border. A floating pane always has its own border. |
 
 `appearance.gap`, `appearance.master_ratio`, `appearance.scroll_column_width`
 and `appearance.shared_borders` decide how many cells a pane gets, so they are

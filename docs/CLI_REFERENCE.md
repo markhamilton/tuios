@@ -187,7 +187,7 @@ it if it is gone. `startup.window` also focuses one pane in it. See
 - `--show-cpu`: Show a CPU graph in the dock. It works on Linux, macOS, Windows, FreeBSD and OpenBSD. On another platform it shows `CPU: n/a`.
 - `--show-ram`: Show RAM usage in the dock
 - `--no-animations`: Disable UI animations for instant transitions (`appearance.motion = none` for this run)
-- `--shared-borders`: Share borders between adjacent tiled windows
+- `--shared-borders`: Share borders between adjacent tiled windows. This is the default. The flag turns it on when `appearance.shared_borders` is `false` in the config
 - `--debug`: Enable debug logging
 - `--server <name>`: Use the daemon named `<name>`. It has its own socket and saved sessions. See [Running a separate daemon](SESSIONS.md#running-a-separate-daemon)
 - `--cpuprofile <file>`: Write a CPU profile to file. The profile is written by the interface (`tuios`, `attach`, `new`) and by the commands that keep running: `daemon`, `mcp`, `agent-proto`, `tape play`, `mermaid --watch` and `--demo`, and `gui-bridge`. It is complete when the command ends, by its signal or the end of its input. `gui-bridge` writes one only when you run it by hand, as the renderer starts it with a fixed command line. `start-server` does not pass `--cpuprofile` to the daemon it starts. While a CPU profile is being written, `/debug/pprof/profile` answers 500
