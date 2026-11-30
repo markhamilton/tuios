@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -446,6 +447,18 @@ func runIdleWindowOpts(t *testing.T, config string, o startOpts, budget idleBudg
 	}
 	t.Logf("idle window %v: wire=%dB ticks=%d work=%d tickerWakes=%d ctxsw=%d renders=%d",
 		idleWindow, got.wire, got.ticks, got.work, got.tickerWakes, got.ctxsw, end.stats["render"]-start.stats["render"])
+
+	// Which term of the idle gate each work tick was for.
+	var why []string
+	for k, n := range end.stats {
+		if d := n - start.stats[k]; strings.HasPrefix(k, "why") && d > 0 {
+			why = append(why, fmt.Sprintf("%s=%d", k, d))
+		}
+	}
+	slices.Sort(why)
+	if len(why) > 0 {
+		t.Logf("work ticks by gate term: %s", strings.Join(why, " "))
+	}
 
 	var over []string
 	if got.wire > budget.wire {

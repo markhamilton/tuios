@@ -70,6 +70,37 @@ func TestRailKeepsCustomNameOverDaemonTitle(t *testing.T) {
 	}
 }
 
+// TestRailTitleTickSleepsOnAnUnwatchedDifference is the idle gate for a pane
+// this client does not watch whose own title differs from the listing's. The
+// state sync and the listing arrive apart, so the difference is ordinary, and
+// a work tick cannot close it. Asked as drift it ran the full scans ten times
+// a second until the next listing.
+func TestRailTitleTickSleepsOnAnUnwatchedDifference(t *testing.T) {
+	w := &terminal.Window{ID: "w1", PTYID: "p1", DaemonMode: true}
+	w.SetTitle("bash")
+	m := &OS{
+		Settings:       config.Global,
+		SessionName:    "attached",
+		Windows:        []*terminal.Window{w},
+		DaemonClient:   railTitleClient(session.WindowSummary{ID: "w1", Title: "vim"}),
+		SubscribedPTYs: map[string]bool{},
+	}
+
+	m.updateRailTitles()
+	if got := m.railTitleShown(w); got != "vim" {
+		t.Fatalf("rail title = %q, want the listing's %q", got, "vim")
+	}
+	if m.tickNeedsWork() {
+		t.Fatal("the tick has work for a title only the listing can change, so the client never goes idle")
+	}
+
+	// Watched again, the pane's own title is the live one and has to be adopted.
+	m.SubscribedPTYs["p1"] = true
+	if !m.tickNeedsWork() {
+		t.Fatal("a pane watched again did not wake the tick, so the rail keeps the listing's title")
+	}
+}
+
 // TestRailTitleTickWakesOnMovedListing pins the idle gate: a listing is the only
 // way an unwatched window's title can change, so a moved listing has to count as
 // work or the row settles on the old title until something unrelated happens.

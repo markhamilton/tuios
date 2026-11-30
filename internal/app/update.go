@@ -627,7 +627,7 @@ func (m *OS) tickPolledWork() bool {
 		// change on the focused pane: the render consumes that flag before any
 		// tick observes it, so the rail would hold the stale title until the next
 		// output. The compare is a cheap string check per window.
-		if windowRowTitle(w) != m.railTitleShown(w) {
+		if m.railTitleDrifted(w) {
 			return true
 		}
 	}
@@ -1343,6 +1343,7 @@ func (m *OS) handleMsg(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			return m, nil
 		}
 		m.tickStats.Work++
+		m.tickStats.Why[m.tickWorkReason()]++
 
 		// An agent row held in its group a moment moves now.
 		m.cockpitSettleHold(time.Time(msg))

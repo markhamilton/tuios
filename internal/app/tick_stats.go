@@ -3,6 +3,9 @@ package app
 import (
 	"fmt"
 	"os"
+	"time"
+
+	"github.com/Gaurav-Gosain/tuios/internal/config"
 )
 
 // tickStats is the idle-cost regression guard's counter. Ticks is every
@@ -28,6 +31,75 @@ type tickStats struct {
 	// every frame of it drawn afresh, which an unchanged view never is.
 	AgentsTicks uint64
 	Cockpit     uint64
+	// Why counts the work ticks by the first term of the idle gate that held
+	// for each, so a run over budget says which term kept the gate open.
+	Why [tickWhyCount]uint64
+}
+
+// The terms of the idle gate, in the order tickNeedsWork asks them.
+const (
+	tickWhyFrameRate = iota
+	tickWhyNotification
+	tickWhyAgentAlert
+	tickWhyProgramAlert
+	tickWhyPointer
+	tickWhyCockpitHold
+	tickWhyGesture
+	tickWhyZen
+	tickWhyListing
+	tickWhyExited
+	tickWhyOutput
+	tickWhyManipulated
+	tickWhyTitle
+	tickWhyOther
+	tickWhyCount
+)
+
+// tickWhyNames are the names the counters have in the stats file.
+var tickWhyNames = [tickWhyCount]string{
+	"whyFrameRate", "whyNotification", "whyAgentAlert", "whyProgramAlert",
+	"whyPointer", "whyCockpitHold", "whyGesture", "whyZen", "whyListing",
+	"whyExited", "whyOutput", "whyManipulated", "whyTitle", "whyOther",
+}
+
+// tickWorkReason names the first term of the idle gate that holds now. It
+// asks the terms in tickNeedsWork's and tickPolledWork's order, and only a
+// work tick calls it.
+func (m *OS) tickWorkReason() int {
+	switch {
+	case m.tickAtFrameRate():
+		return tickWhyFrameRate
+	case len(m.Notifications) > 0:
+		return tickWhyNotification
+	case len(m.pendingAgentAlerts) > 0:
+		return tickWhyAgentAlert
+	case m.programAlertHeld():
+		return tickWhyProgramAlert
+	case m.pointerMotionPending:
+		return tickWhyPointer
+	case m.cockpitHoldDue(time.Now()):
+		return tickWhyCockpitHold
+	case len(m.Animations) > 0 || m.Dragging || m.Resizing || m.staleAnnounceHold():
+		return tickWhyGesture
+	case m.Settings.ZenMode == config.ZenModeMouse && m.zenHidden != m.zenBordersHidden(false):
+		return tickWhyZen
+	case m.DaemonClient != nil && m.DaemonClient.CacheGen() != m.sidebarTitleGen:
+		return tickWhyListing
+	}
+	for _, w := range m.Windows {
+		switch {
+		case w == nil:
+		case w.ProcessExited():
+			return tickWhyExited
+		case w.HasNewOutput.Load() || w.HasGraphicsOutput.Load():
+			return tickWhyOutput
+		case w.IsBeingManipulated:
+			return tickWhyManipulated
+		case m.railTitleDrifted(w):
+			return tickWhyTitle
+		}
+	}
+	return tickWhyOther
 }
 
 // TickStats returns the maintenance-tick counters (ticks, work, renders). The
@@ -47,8 +119,14 @@ func (m *OS) DumpTickStats() {
 		return
 	}
 	st := m.tickStats
-	_ = os.WriteFile(path, fmt.Appendf(nil, "ticks=%d work=%d render=%d rail=%d motion=%d tickerWakes=%d tickerSleeps=%d agentsTicks=%d cockpit=%d\n",
-		st.Ticks, st.Work, st.Render, st.Rail, st.Motion, st.TickerWakes, st.TickerSleeps, st.AgentsTicks, st.Cockpit), 0o600)
+	line := fmt.Appendf(nil, "ticks=%d work=%d render=%d rail=%d motion=%d tickerWakes=%d tickerSleeps=%d agentsTicks=%d cockpit=%d",
+		st.Ticks, st.Work, st.Render, st.Rail, st.Motion, st.TickerWakes, st.TickerSleeps, st.AgentsTicks, st.Cockpit)
+	for i, n := range st.Why {
+		if n > 0 {
+			line = fmt.Appendf(line, " %s=%d", tickWhyNames[i], n)
+		}
+	}
+	_ = os.WriteFile(path, append(line, '\n'), 0o600)
 }
 
 // tickStatsDumpMsg asks Update to write the tick counters now. See

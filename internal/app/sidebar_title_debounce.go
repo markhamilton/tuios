@@ -20,6 +20,38 @@ const railTitleDebounce = 200 * time.Millisecond
 type railTitleEntry struct {
 	shown string
 	at    time.Time
+	// listed says shown came from the daemon's listing and not from the
+	// window's own title. See unwatchedTitles.
+	listed bool
+}
+
+// railTitleDrifted reports whether a window's own title differs from the one
+// the rail shows, which a work tick adopts.
+//
+// A window this client does not watch is shown with the listing's title. Its
+// own title comes from the state sync, which arrives apart from the listing,
+// so the two can differ until the next listing. A work tick cannot close that
+// difference: it reads the listing again and shows the same title. Asked as
+// drift, it ran the full scans ten times a second until a listing arrived. A
+// moved listing wakes the tick by its generation, so there is nothing to ask
+// here for such a window.
+func (m *OS) railTitleDrifted(w *terminal.Window) bool {
+	e, ok := m.sidebarTitles[w.ID]
+	if !ok {
+		return false
+	}
+	if e.listed && m.titleUnwatched(w) {
+		return false
+	}
+	return windowRowTitle(w) != e.shown
+}
+
+// titleUnwatched reports whether a window's title is one this client does not
+// read for itself: a daemon pane it is not subscribed to. A custom name is the
+// user's, set here and never stale.
+func (m *OS) titleUnwatched(w *terminal.Window) bool {
+	return w != nil && m.DaemonClient != nil && w.DaemonMode && w.CustomName == "" &&
+		w.PTYID != "" && !m.SubscribedPTYs[w.PTYID]
 }
 
 // railTitleShown returns the title the sidebar should display for a live
@@ -53,17 +85,22 @@ func (m *OS) updateRailTitles() (changed bool) {
 			continue
 		}
 		live := windowRowTitle(w)
-		if t, ok := daemonTitles[w.ID]; ok {
+		t, listed := daemonTitles[w.ID]
+		if listed {
 			live = t
 		}
 		e, ok := m.sidebarTitles[w.ID]
 		switch {
 		case !ok:
-			m.sidebarTitles[w.ID] = railTitleEntry{shown: live, at: now}
+			m.sidebarTitles[w.ID] = railTitleEntry{shown: live, at: now, listed: listed}
 		case live == e.shown:
-			// In sync; nothing to do.
+			// In sync. Only the source can have moved.
+			if e.listed != listed {
+				e.listed = listed
+				m.sidebarTitles[w.ID] = e
+			}
 		case now.Sub(e.at) >= railTitleDebounce:
-			m.sidebarTitles[w.ID] = railTitleEntry{shown: live, at: now}
+			m.sidebarTitles[w.ID] = railTitleEntry{shown: live, at: now, listed: listed}
 			changed = true
 		default:
 			pending = true
@@ -93,11 +130,7 @@ func (m *OS) unwatchedTitles() map[string]string {
 	if m.DaemonClient == nil {
 		return nil
 	}
-	unwatched := func(w *terminal.Window) bool {
-		// A custom name is the user's, set here and never stale.
-		return w != nil && w.DaemonMode && w.CustomName == "" &&
-			w.PTYID != "" && !m.SubscribedPTYs[w.PTYID]
-	}
+	unwatched := m.titleUnwatched
 	any := slices.ContainsFunc(m.Windows, unwatched)
 	if !any {
 		return nil
